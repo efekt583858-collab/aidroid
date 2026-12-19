@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">aidroid</string>
+    <string name="btn_js_test">JS Test</string>
+    <string name="btn_inject_file">Dosya Aktar</string>
+    <string name="btn_read_code">Kodu Oku</string>
+    <string name="btn_copy">Kopyala</string>
+    <string name="btn_close">Kapat</string>
+    <string name="btn_clear">Temizle</string>
+    <string name="btn_cancel">Vazgeç</string>
+    <string name="cd_reload">Sayfayı yenile</string>
+    <string name="cd_clear_cookies">Çerezleri ve önbelleği temizle</string>
+    <string name="cd_close">Pencereyi kapat</string>
+    <string name="popup_title">Giriş Penceresi</string>
+    <string name="status_ready">Hazır — giriş yapıp test et</string>
+    <string name="status_loading">%1$s yükleniyor...</string>
+    <string name="status_js_ok">JS OK (%1$s) | Kutu: %2$s</string>
+    <string name="status_file_injected">Aktarıldı: %1$s (%2$d krk)</string>
+    <string name="status_file_truncated">Aktarıldı: %1$s (ilk %2$d krk)</string>
+    <string name="status_file_error">Aktarım hatası: %1$s</string>
+    <string name="status_code_found">%1$d kod bloğu bulundu — son blok (%2$d krk)</string>
+    <string name="status_code_none">Bu sayfada kod bloğu bulunamadı.</string>
+    <string name="status_js_error">JS hatası: %1$s</string>
+    <string name="status_copied">Panoya kopyalandı.</string>
+    <string name="status_cookies_cleared">Çerezler ve önbellek temizlendi.</string>
+    <string name="dialog_code_title">Son Kod Bloğu (%1$d krk)</string>
+    <string name="dialog_clear_title">Oturum Verileri Silinsin mi?</string>
+    <string name="dialog_clear_body">aidroid içindeki ChatGPT, Claude ve Gemini oturumlarından çıkış yapılır.</string>
+</resources>
