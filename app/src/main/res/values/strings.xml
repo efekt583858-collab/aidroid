@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">aidroid</string>
+    <string name="btn_js_test">JS Test</string>
+    <string name="btn_inject_file">Attach File</string>
+    <string name="btn_read_code">Read Code</string>
+    <string name="btn_copy">Copy</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_clear">Clear</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="cd_reload">Reload page</string>
+    <string name="cd_clear_cookies">Clear cookies and cache</string>
+    <string name="cd_close">Close popup</string>
+    <string name="popup_title">Sign-in Window</string>
+    <string name="status_ready">Ready — sign in and run a test</string>
+    <string name="status_loading">Loading %1$s...</string>
+    <string name="status_js_ok">JS OK (%1$s) | Input: %2$s</string>
+    <string name="status_file_injected">Sent: %1$s (%2$d chars)</string>
+    <string name="status_file_truncated">Sent: %1$s (first %2$d chars)</string>
+    <string name="status_file_error">Inject failed: %1$s</string>
+    <string name="status_code_found">Found %1$d code block(s) — showing last (%2$d chars)</string>
+    <string name="status_code_none">No code blocks found on this page.</string>
+    <string name="status_js_error">JS error: %1$s</string>
+    <string name="status_copied">Copied to clipboard.</string>
+    <string name="status_cookies_cleared">Cookies and cache cleared.</string>
+    <string name="dialog_code_title">Last Code Block (%1$d chars)</string>
+    <string name="dialog_clear_title">Clear Session Data?</string>
+    <string name="dialog_clear_body">This will sign you out of ChatGPT, Claude, and Gemini inside aidroid.</string>
+</resources>
