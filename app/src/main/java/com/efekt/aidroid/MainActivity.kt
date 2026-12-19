@@ -1,6 +1,10 @@
 package com.efekt.aidroid
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
@@ -32,8 +36,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Çerezleri ve üçüncü parti çerezleri global olarak aç (Giriş için kritik)
         CookieManager.getInstance().setAcceptCookie(true)
+        WebView.setWebContentsDebuggingEnabled(true)
 
         setContent {
             MaterialTheme {
@@ -59,16 +63,19 @@ class MainActivity : ComponentActivity() {
         var selectedTabIndex by remember { mutableIntStateOf(0) }
         var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-        // Dosya seçici (WebView içindeki dosya yükleme butonları ve 'Dosya Aktar' için)
+        // WebView <input type="file"> ile tam uyumlu Intent launcher
         val fileChooserLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments()
-        ) { uris ->
-            if (uris.isNotEmpty()) {
-                filePathCallback?.onReceiveValue(uris.toTypedArray())
-            } else {
-                filePathCallback?.onReceiveValue(null)
+            contract = ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            val callback = filePathCallback
+            if (callback != null) {
+                val results = WebChromeClient.FileChooserParams.parseResult(
+                    result.resultCode,
+                    result.data
+                )
+                callback.onReceiveValue(results)
+                filePathCallback = null
             }
-            filePathCallback = null
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -78,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     Tab(
                         selected = selectedTabIndex == index,
                         onClick = {
+                            CookieManager.getInstance().flush()
                             selectedTabIndex = index
                             webViewRef?.loadUrl(urls[index].second)
                         },
@@ -108,27 +116,47 @@ class MainActivity : ComponentActivity() {
 
                 Button(
                     onClick = {
-                        // Sayfadaki son kod bloğunu okuma denemesi
+                        // Son kod bloğunu bul, JSON kaçışlarını temizle ve Android panosuna kopyala
                         val jsReadCode = """
                             (function() {
-                                const codes = document.querySelectorAll('pre code');
+                                const codes = document.querySelectorAll('pre code, pre');
                                 if (codes.length > 0) return codes[codes.length - 1].innerText;
-                                return 'Kod bloğu bulunamadı.';
+                                return '';
                             })();
                         """.trimIndent()
-                        webViewRef?.evaluateJavascript(jsReadCode) { result ->
-                            val preview = result?.take(120) ?: "Boş"
-                            Toast.makeText(context, "Kod: $preview", Toast.LENGTH_LONG).show()
+                        webViewRef?.evaluateJavascript(jsReadCode) { rawResult ->
+                            if (rawResult.isNullOrEmpty() || rawResult == "null" || rawResult == "\"\"") {
+                                Toast.makeText(context, "Kod bloğu bulunamadı.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                // evaluateJavascript çıktısı JSON string olarak gelir, onu çözelim
+                                val cleanCode = org.json.JSONTokener(rawResult).nextValue().toString()
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = ClipData.newPlainText("aidroid_code", cleanCode)
+                                clipboard.setPrimaryClip(clip)
+                                Toast.makeText(context, "Kod panoya kopyalandı (${cleanCode.length} karakter)", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Kodu Oku")
+                    Text("Kodu Kopyala")
                 }
 
                 Button(
                     onClick = {
-                        fileChooserLauncher.launch(arrayOf("*/*"))
+                        // Sayfadaki dosya input'unu tetikle
+                        val jsTriggerFile = """
+                            (function() {
+                                const input = document.querySelector('input[type="file"]');
+                                if (input) { input.click(); return 'OK'; }
+                                return 'NOT_FOUND';
+                            })();
+                        """.trimIndent()
+                        webViewRef?.evaluateJavascript(jsTriggerFile) { res ->
+                            if (res != "\"OK\"") {
+                                Toast.makeText(context, "Önce sitedeki ataş/dosya butonuna bas", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -148,20 +176,21 @@ class MainActivity : ComponentActivity() {
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
 
-                        // Üçüncü parti çerezleri bu WebView için de aç
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
                             databaseEnabled = true
+                            allowFileAccess = true
+                            allowContentAccess = true
                             javaScriptCanOpenWindowsAutomatically = true
-                            setSupportMultipleWindows(true) // OAuth pop-up'ları için önemli
+                            setSupportMultipleWindows(true)
                             useWideViewPort = true
                             loadWithOverviewMode = true
                             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            cacheMode = WebSettings.LOAD_DEFAULT
 
-                            // Kritik: 'wv' ibaresini kaldırıp standart mobil Chrome User-Agent'ı kullan
                             val defaultUA = userAgentString
                             userAgentString = defaultUA
                                 .replace("; wv", "")
@@ -174,7 +203,6 @@ class MainActivity : ComponentActivity() {
                                 request: WebResourceRequest?
                             ): Boolean {
                                 val url = request?.url?.toString() ?: return false
-                                // Tüm http/https yönlendirmelerini WebView içinde tut
                                 return if (url.startsWith("http://") || url.startsWith("https://")) {
                                     false
                                 } else {
@@ -184,12 +212,11 @@ class MainActivity : ComponentActivity() {
 
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
-                                CookieManager.getInstance().flush() // Oturum çerezlerini diske kaydet
+                                CookieManager.getInstance().flush()
                             }
                         }
 
                         webChromeClient = object : WebChromeClient() {
-                            // Dosya yükleme butonlarına tıklandığında çalışır
                             override fun onShowFileChooser(
                                 webView: WebView?,
                                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -197,24 +224,40 @@ class MainActivity : ComponentActivity() {
                             ): Boolean {
                                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                                 this@MainActivity.filePathCallback = filePathCallback
-                                fileChooserLauncher.launch(arrayOf("*/*"))
-                                return true
+
+                                val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    type = "*/*"
+                                }
+                                return try {
+                                    fileChooserLauncher.launch(intent)
+                                    true
+                                } catch (e: Exception) {
+                                    this@MainActivity.filePathCallback = null
+                                    Toast.makeText(ctx, "Dosya seçici açılamadı", Toast.LENGTH_SHORT).show()
+                                    false
+                                }
                             }
 
-                            // Google / Apple gibi yeni pencere açan giriş (OAuth) akışlarını aynı WebView'a yönlendir
                             override fun onCreateWindow(
                                 view: WebView?,
                                 isDialog: Boolean,
                                 isUserGesture: Boolean,
                                 resultMsg: Message?
                             ): Boolean {
-                                val newWebView = WebView(ctx)
+                                val newWebView = WebView(ctx).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                }
                                 newWebView.webViewClient = object : WebViewClient() {
                                     override fun shouldOverrideUrlLoading(
                                         v: WebView?,
                                         request: WebResourceRequest?
                                     ): Boolean {
-                                        view?.loadUrl(request?.url.toString())
+                                        val targetUrl = request?.url?.toString()
+                                        if (!targetUrl.isNullOrEmpty()) {
+                                            view?.loadUrl(targetUrl)
+                                        }
                                         return true
                                     }
                                 }
